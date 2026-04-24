@@ -1,0 +1,36 @@
+Phần 1 – Thiết kế kiến trúc (Architecture Design)
+Các Entity chính:
+
+Wallet: Quản lý số dư của khách hàng.
+
+Vendor: Nhà cung cấp sản phẩm.
+
+Product: Sản phẩm thuộc về Vendor.
+
+Order: Đơn hàng tổng, chứa nhiều sản phẩm từ nhiều Vendor.
+
+OrderDetail: Chi tiết đơn hàng, liên kết với Product và Vendor.
+
+Luồng dữ liệu (Data Flow):
+
+Người dùng thao tác qua Menu Console.
+
+Menu gọi Service Layer (WalletService, OrderService, VendorService).
+
+Service gọi DAO Layer để truy vấn/ghi dữ liệu.
+
+Transaction tổng (Propagation = REQUIRED) bao bọc toàn bộ quá trình thanh toán.
+
+Mỗi Vendor Payment chạy trong Transaction riêng (Propagation = REQUIRES_NEW).
+Nếu một Vendor thất bại → rollback toàn bộ Transaction tổng.
+
+Phần 2 – Phân tích rủi ro (Edge Cases)
+Mất kết nối Database khi đang thanh toán → rollback toàn bộ đơn hàng, không trừ tiền.
+
+Sản phẩm bị xóa khỏi danh mục ngay lúc checkout → hệ thống phải báo lỗi và rollback.
+
+Khách hàng nhập số âm khi nạp tiền ví → phải chặn và báo lỗi thân thiện.
+
+Khách hàng nhập chữ thay vì số → phải validate input, tránh crash.
+
+Một Vendor trả về lỗi kho (stock < quantity) → rollback toàn bộ đơn hàng, không trừ tiền.

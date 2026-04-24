@@ -1,0 +1,89 @@
+// Entity Wallet
+@Entity
+public class Wallet {
+    @Id
+    private Long userId;
+    private double balance;
+}
+
+// Service Layer
+public class PaymentService {
+
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void payOrder(Order order) throws Exception {
+        for (OrderDetail detail : order.getDetails()) {
+            try {
+                payVendor(detail); // Transaction con
+            } catch (Exception e) {
+                throw new Exception("Thanh toán thất bại với Vendor " + detail.getVendorId());
+            }
+        }
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void payVendor(OrderDetail detail) throws Exception {
+        Product product = productRepo.findById(detail.getProductId());
+        if (product == null || product.getStock() < detail.getQuantity()) {
+            throw new Exception("Sản phẩm không đủ hàng hoặc đã bị xóa!");
+        }
+        product.setStock(product.getStock() - detail.getQuantity());
+        productRepo.save(product);
+        // cập nhật doanh thu Vendor
+    }
+}
+
+// Console Menu
+public class ConsoleApp {
+    private Scanner scanner = new Scanner(System.in);
+
+    public void start() {
+        while (true) {
+            System.out.println("===== Rikkei Flash-Payment =====");
+            System.out.println("1. Nạp tiền ví");
+            System.out.println("2. Xem sản phẩm & kho");
+            System.out.println("3. Thanh toán đơn hàng đa bên");
+            System.out.println("4. Thống kê doanh thu");
+            System.out.println("5. Thoát");
+            System.out.print("Chọn chức năng: ");
+
+            try {
+                int choice = Integer.parseInt(scanner.nextLine());
+                switch (choice) {
+                    case 1: napTien(); break;
+                    case 2: xemSanPham(); break;
+                    case 3: thanhToan(); break;
+                    case 4: thongKe(); break;
+                    case 5: return;
+                    default: System.out.println("Lựa chọn không hợp lệ!");
+                }
+            } catch (NumberFormatException e) {
+                System.out.println("Vui lòng nhập số hợp lệ!");
+            }
+        }
+    }
+
+    private void napTien() {
+        System.out.print("Nhập số tiền: ");
+        try {
+            double amount = Double.parseDouble(scanner.nextLine());
+            if (amount <= 0) {
+                System.out.println("Số tiền phải > 0!");
+                return;
+            }
+            walletService.deposit(amount);
+            System.out.println("Nạp tiền thành công!");
+        } catch (NumberFormatException e) {
+            System.out.println("Sai định dạng số!");
+        }
+    }
+
+    private void thanhToan() {
+        try {
+            Order order = orderService.createOrderFromCart();
+            paymentService.payOrder(order);
+            System.out.println("Thanh toán thành công!");
+        } catch (Exception e) {
+            System.out.println("Giao dịch thất bại: " + e.getMessage());
+        }
+    }
+}
